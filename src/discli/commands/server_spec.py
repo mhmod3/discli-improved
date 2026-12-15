@@ -35,8 +35,7 @@ from discli.utils import output, resolve_guild
 
 SPEC_VERSION = 1
 
-# Channel kinds apply knows how to create. Anything else round-trips through
-# export and diff but is refused by apply rather than guessed at.
+# Kinds apply can create. Other kinds round-trip through export and diff, but apply refuses them.
 CREATABLE_TYPES = {"text", "voice", "category", "forum"}
 
 ROLE_FIELDS = ("color", "hoist", "mentionable", "permissions")
@@ -45,7 +44,6 @@ CHANNEL_FIELDS = ("type", "category", "topic", "slowmode", "nsfw", "overwrites")
 GUILD_FIELDS = ("name", "description", "verification_level")
 
 
-# ── spec files ─────────────────────────────────────────────────────
 
 
 def load_spec(path: str) -> dict:
@@ -88,7 +86,6 @@ def dump_spec(data: dict, path: str | None) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
-# ── serialising a live guild ───────────────────────────────────────
 
 
 def _permission_names(permissions: discord.Permissions) -> list[str]:
@@ -127,11 +124,8 @@ def _role_spec(role: discord.Role) -> dict:
 
 
 def _channel_spec(channel, categories_by_id: dict) -> dict:
-    # Resolved from the channel list we already fetched, not `channel.category`.
-    # That property goes through guild.get_channel(), and fetch_channels() never
-    # populates the guild's channel cache -- so on a REST-only client it is
-    # always None and every channel exports as top-level, silently flattening
-    # the server. Caught by running this against a real guild.
+    # Resolve the parent from the fetched channel list. channel.category is None on REST clients
+    # (fetch_channels does not fill the cache), which would flatten the export.
     parent = categories_by_id.get(getattr(channel, "category_id", None))
     return {
         "name": channel.name,
@@ -159,8 +153,7 @@ async def build_spec(guild) -> dict:
             "description": guild.description,
             "verification_level": guild.verification_level.name,
         },
-        # @everyone is created by Discord and cannot be made or removed;
-        # managed roles belong to bots and integrations and reject edits.
+        # @everyone is created by Discord and cannot change; managed roles belong to integrations.
         "roles": [
             _role_spec(r) for r in sorted(roles, key=lambda r: r.position, reverse=True)
             if r.name != "@everyone" and not r.managed
@@ -178,7 +171,6 @@ async def build_spec(guild) -> dict:
     }
 
 
-# ── diffing ────────────────────────────────────────────────────────
 
 
 @dataclass
@@ -291,7 +283,6 @@ def summarise(changes: list[Change]) -> dict:
     return counts
 
 
-# ── commands ───────────────────────────────────────────────────────
 
 
 @server_group.command("export")
@@ -314,8 +305,7 @@ def server_export(ctx, server, out):
                 )
                 output(ctx, spec, plain_text=f"Wrote {out} — {counts}")
             else:
-                # The spec itself is the payload in both modes; --json only
-                # changes indentation, not shape.
+                # The spec is the payload in both modes; --json only changes indentation.
                 click.echo(text, nl=False)
         return _action(client)
 

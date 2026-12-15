@@ -47,7 +47,6 @@ def _run(monkeypatch, client, argv):
     return CliRunner().invoke(main, ["--token", "token", *argv])
 
 
-# ── message pin / unpin / pins ─────────────────────────────────────
 
 
 class _FakeMessage:
@@ -117,7 +116,6 @@ def test_message_pins_lists_pinned(monkeypatch):
     assert [p["content"] for p in data] == ["first", "second"]
 
 
-# ── member nick ────────────────────────────────────────────────────
 
 
 class _FakeMember:
@@ -205,7 +203,6 @@ def test_member_nick_requires_a_value(monkeypatch):
     assert "--clear" in result.output
 
 
-# ── server audit-log / edit ────────────────────────────────────────
 
 
 def _audit_entry():
@@ -286,8 +283,7 @@ def test_server_audit_log_accepts_action_that_is_a_substring_of_others(monkeypat
         ["server", "audit-log", "123", "--action", "ban"],
     )
 
-    # 'ban' is an exact member but also a substring of 'unban' and 'bot_add'
-    # style names; the suggestion path must not swallow the exact match.
+    # 'ban' is also a substring of 'unban' and 'bot_add'; the suggestion path must not hide the exact match.
     assert result.exit_code == 0, result.output
     assert captured["action"].name == "ban"
     assert "No audit log entries." in result.output
@@ -326,7 +322,6 @@ def test_server_edit_requires_an_option(monkeypatch):
     assert "Nothing to change" in result.output
 
 
-# ── invite ─────────────────────────────────────────────────────────
 
 
 def _fake_invite(code="abc123", **extra):
@@ -371,8 +366,7 @@ def test_invite_create_with_activity(monkeypatch):
     captured = {}
 
     class FakeVoiceChannel(discord.VoiceChannel):
-        # Bypass discord.py's __init__; the command only needs isinstance and
-        # create_invite, and VoiceChannel uses __slots__.
+        # Skip discord.py's __init__: the command needs only isinstance and create_invite (VoiceChannel uses __slots__).
         def __init__(self):
             pass
 
@@ -416,7 +410,6 @@ def test_invite_create_rejects_non_numeric_activity(monkeypatch):
     assert "numeric application ID" in result.output
 
 
-# ── emoji ──────────────────────────────────────────────────────────
 
 
 class _FakeEmoji:
@@ -492,7 +485,6 @@ def test_emoji_upload_rejects_oversized_image(monkeypatch, tmp_path):
     assert "256 KB or smaller" in result.output
 
 
-# ── webhook send ───────────────────────────────────────────────────
 
 
 def test_webhook_send_by_name(monkeypatch):
@@ -538,7 +530,6 @@ def test_webhook_send_unknown_webhook(monkeypatch):
     assert "Webhook not found" in result.output
 
 
-# ── voice move ─────────────────────────────────────────────────────
 
 
 def test_voice_move(monkeypatch):
