@@ -618,3 +618,43 @@ def test_server_audit_log_normalises_dashed_action(monkeypatch):
 
     assert result.exit_code == 0, result.output
     assert captured["action"].name == "channel_delete"
+
+
+def test_server_audit_log_survives_entry_with_unresolvable_target(monkeypatch):
+    """Some entries (e.g. member_move) have no resolvable target; discord.py raises in
+    entry.target. The crash must not kill the whole log: the entry degrades to target=None."""
+
+    class CrashyTarget:
+        @property
+        def target(self):
+            raise TypeError("int() argument must be a string, a bytes-like object or a real number, not 'NoneType'")
+
+    crashy = CrashyTarget()
+    crashy.id = 1000
+    crashy.action = SimpleNamespace(name="member_move")
+    crashy.user = "system"
+    crashy.user_id = None
+    crashy.reason = None
+    crashy.created_at = datetime(2026, 8, 25, 9, 30, tzinfo=timezone.utc)
+    crashy.changes = SimpleNamespace(before=SimpleNamespace(), after=[])
+
+    class FakeGuild:
+        name = "Test"
+
+        def audit_logs(self, **kwargs):
+            async def gen():
+                yield crashy
+                yield _audit_entry()
+
+            return gen()
+
+    result = _run(
+        monkeypatch,
+        _guild_client(FakeGuild()),
+        ["server", "audit-log", "123"],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "system -> member_move" in result.output
+    # The good entry after the crashy one still renders.
+    assert "moderator#0002 -> channel_delete" in result.output

@@ -117,13 +117,20 @@ def server_audit_log(ctx, server, limit, action_name, user, show_changes):
 
             entries = []
             async for entry in guild.audit_logs(**kwargs):
+                # entry.target can raise when the entry has no resolvable target
+                # (e.g. some member_move entries), so never let one bad entry kill the log.
+                try:
+                    target = entry.target
+                except Exception:
+                    target = None
+                target_id = getattr(target, "id", None)
                 record = {
                     "id": str(entry.id),
                     "action": entry.action.name,
                     "user": str(entry.user) if entry.user else None,
                     "user_id": str(entry.user_id) if entry.user_id else None,
-                    "target": str(entry.target) if entry.target is not None else None,
-                    "target_id": str(getattr(entry.target, "id", "")) or None,
+                    "target": str(target) if target is not None else None,
+                    "target_id": str(target_id) if target_id is not None else None,
                     "reason": entry.reason,
                     "timestamp": entry.created_at.isoformat(),
                 }
