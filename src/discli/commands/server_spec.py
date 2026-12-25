@@ -407,6 +407,21 @@ def server_apply(ctx, server, spec_file, dry_run, prune, reason):
                 "channel": {i["name"]: i for i in spec.get("channels") or []},
             }
 
+            # Server identity first: name / description / verification level. Without this
+            # branch the diff plans the change but apply silently drops it (the 2026-12-25
+            # "أصدقاء" incident: dry-run showed the rename, apply reported success, the
+            # name never changed).
+            for change in [c for c in actionable if c.kind == "server"]:
+                kwargs = {}
+                for field_name, (_current, desired) in change.fields.items():
+                    if field_name == "verification_level":
+                        kwargs["verification_level"] = discord.VerificationLevel[str(desired).upper()]
+                    else:
+                        kwargs[field_name] = desired
+                if kwargs:
+                    await guild.edit(reason=reason, **kwargs)
+                    applied.append(f"server {', '.join(sorted(kwargs))}")
+
             # Roles first: channel overwrites reference them by name.
             for change in [c for c in actionable if c.kind == "role"]:
                 desired = spec_by["role"][change.name]
